@@ -12,11 +12,23 @@ export function normalizeSnapshot(raw: unknown): Snapshot {
 }
 
 export class LocalRepository implements Repository {
-  constructor(private key: string) {}
+  constructor(
+    private key: string,
+    private legacyKeys: string[] = [],
+  ) {}
 
   private read(): Snapshot | null {
     try {
-      const raw = localStorage.getItem(this.key);
+      let raw = localStorage.getItem(this.key);
+      if (!raw) {
+        for (const k of this.legacyKeys) {
+          raw = localStorage.getItem(k);
+          if (raw) {
+            localStorage.setItem(this.key, raw);
+            break;
+          }
+        }
+      }
       return raw ? normalizeSnapshot(JSON.parse(raw)) : null;
     } catch {
       return null;

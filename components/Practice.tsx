@@ -120,9 +120,9 @@ export function Practice({ pageId, sectionId }: { pageId: string; sectionId: str
   if (!ready) return null;
   if (!page)
     return (
-      <div className="practice">
+      <main className="practice">
         <p className="muted center">This page doesn’t exist.</p>
-      </div>
+      </main>
     );
 
   const scope = sectionTitle(page, sectionId);
@@ -130,13 +130,20 @@ export function Practice({ pageId, sectionId }: { pageId: string; sectionId: str
   const progress = total ? done / total : 0;
 
   return (
-    <div className="practice">
-      <div className="bar">
-        <div className="bar-fill" style={{ width: `${progress * 100}%` }} />
+    <main className="practice">
+      <div
+        className="bar"
+        role="progressbar"
+        aria-label="Session progress"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+      >
+        <div className="bar-fill" style={{ transform: `scaleX(${progress})` }} />
       </div>
       <header className="practice-head">
-        <Link href={backHref} className="back">
-          ← {page.title || "Untitled"}
+        <Link href={backHref} className="back" aria-label={`Back to ${page.title || "Untitled"}`}>
+          <span aria-hidden>←</span> {page.title || "Untitled"}
           {scope && <span className="scope"> / {scope}</span>}
         </Link>
         {queue && queue.length > 0 && (
@@ -149,16 +156,19 @@ export function Practice({ pageId, sectionId }: { pageId: string; sectionId: str
       {queue && current ? (
         <section className="stage" key={current.id}>
           <div className="crumbs">{current.card.path.join("  ·  ")}</div>
-          <Prompt item={current} revealed={revealed} />
+          <Prompt item={current} revealed={revealed} onReveal={() => setRevealed(true)} />
+          <div className="sr-only" aria-live="polite">
+            {revealed ? "Answer shown. Rate it bad, ok, or good." : `Card ${done + 1} of ${total}.`}
+          </div>
           <div className="controls">
             {!revealed ? (
-              <button className="pill solid wide" onClick={() => setRevealed(true)}>
+              <button className="btn primary large" onClick={() => setRevealed(true)} aria-keyshortcuts="Space">
                 Reveal <kbd>space</kbd>
               </button>
             ) : (
-              <div className="ratings">
+              <div className="ratings" role="group" aria-label="Rate your recall">
                 {RATINGS.map((x) => (
-                  <button key={x.r} className={`rate ${x.r}`} onClick={() => rate(x.r)}>
+                  <button key={x.r} className={`rate ${x.r}`} onClick={() => rate(x.r)} aria-keyshortcuts={x.key}>
                     {x.label} <kbd>{x.key}</kbd>
                   </button>
                 ))}
@@ -182,22 +192,22 @@ export function Practice({ pageId, sectionId }: { pageId: string; sectionId: str
                 ))}
               </div>
               <div className="row-buttons center">
-                <button className="pill solid" onClick={start}>
+                <button className="btn primary" onClick={start}>
                   Again
                 </button>
-                <Link className="pill" href={backHref}>
-                  Back to notes
+                <Link className="btn" href={backHref}>
+                  Back to page
                 </Link>
               </div>
             </>
           )}
         </section>
       ) : null}
-    </div>
+    </main>
   );
 }
 
-function Prompt({ item, revealed }: { item: Item; revealed: boolean }) {
+function Prompt({ item, revealed, onReveal }: { item: Item; revealed: boolean; onReveal(): void }) {
   const { card, given, hidden } = item;
   const arrow = DISPLAY_ARROW[card.kind];
   const seq: { i: number; hidden: boolean }[] = [
@@ -208,11 +218,23 @@ function Prompt({ item, revealed }: { item: Item; revealed: boolean }) {
     <div className={`prompt ${card.kind}`}>
       {seq.map((s, k) => (
         <Fragment key={s.i}>
-          {k > 0 && <div className="prompt-arrow">{arrow}</div>}
-          {s.hidden ? (
-            <div className={`slot ${revealed ? "open" : ""}`}>
-              {revealed ? <Tex text={card.parts[s.i]} /> : <span className="q">?</span>}
+          {k > 0 && (
+            <div className="prompt-arrow" role="img" aria-label={card.kind === "iff" ? "if and only if" : "implies"}>
+              {arrow}
             </div>
+          )}
+          {s.hidden ? (
+            revealed ? (
+              <div className="slot open">
+                <Tex text={card.parts[s.i]} />
+              </div>
+            ) : (
+              <button className="slot" onClick={onReveal} aria-label="Hidden cue. Reveal.">
+                <span className="q" aria-hidden>
+                  ?
+                </span>
+              </button>
+            )
           ) : (
             <div className="cue">
               <Tex text={card.parts[s.i]} />

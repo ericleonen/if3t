@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { Wordmark } from "@/components/Sidebar";
 import { useStore } from "@/lib/store";
 
 export default function Home() {
@@ -15,9 +16,11 @@ export default function Home() {
   if (!ready || pages.length) return null;
   return (
     <div className="doc empty-state">
-      <div className="empty-q">Q</div>
+      <div className="empty-mark">
+        <Wordmark />
+      </div>
       <button
-        className="pill solid"
+        className="btn primary"
         onClick={() => {
           const p = createPage();
           router.push(`/p/${p.id}`);

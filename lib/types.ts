@@ -25,9 +25,12 @@ export type CardState = {
   reviewedAt?: number;
 };
 
+export type Theme = "system" | "light" | "dark";
+
 export type Settings = {
   /** 0 = no limit */
   sessionSize: number;
+  theme: Theme;
 };
 
 export type Snapshot = {
@@ -37,4 +40,4 @@ export type Snapshot = {
   settings: Settings;
 };
 
-export const DEFAULT_SETTINGS: Settings = { sessionSize: 30 };
+export const DEFAULT_SETTINGS: Settings = { sessionSize: 30, theme: "system" };

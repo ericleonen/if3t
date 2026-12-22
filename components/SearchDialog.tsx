@@ -21,7 +21,6 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
     if (open) {
       setQ("");
       setSel(0);
-      requestAnimationFrame(() => input.current?.focus());
     }
   }, [open]);
 
@@ -69,11 +68,18 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
   };
 
   return (
-    <Dialog open={open} onClose={onClose} className="search">
+    <Dialog open={open} onClose={onClose} className="search" label="Search">
       <input
         ref={input}
+        data-autofocus
         className="search-input"
-        placeholder="Search notes"
+        placeholder="Search pages"
+        role="combobox"
+        aria-label="Search pages"
+        aria-expanded={hits.length > 0}
+        aria-controls="search-results"
+        aria-activedescendant={hits[sel] ? `hit-${hits[sel].key}` : undefined}
+        aria-autocomplete="list"
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
@@ -89,10 +95,13 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
           }
         }}
       />
-      <ul className="hits" ref={list}>
+      <ul className="hits" ref={list} id="search-results" role="listbox" aria-label="Results">
         {hits.map((h, i) => (
           <li
             key={h.key}
+            id={`hit-${h.key}`}
+            role="option"
+            aria-selected={i === sel}
             className={i === sel ? "on" : undefined}
             onMouseEnter={() => setSel(i)}
             onMouseDown={(e) => {
@@ -112,7 +121,11 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
             )}
           </li>
         ))}
-        {!hits.length && <li className="empty">No matches</li>}
+        {!hits.length && (
+          <li className="empty" role="presentation">
+            No matches
+          </li>
+        )}
       </ul>
     </Dialog>
   );

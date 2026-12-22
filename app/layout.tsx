@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Libre_Franklin } from "next/font/google";
 import type { ReactNode } from "react";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { Shell } from "@/components/Shell";
+import { ThemeSync, themeBootScript } from "@/components/ThemeSync";
 import { StoreProvider } from "@/lib/store";
 
 const franklin = Libre_Franklin({
@@ -13,15 +14,28 @@ const franklin = Libre_Franklin({
 });
 
 export const metadata: Metadata = {
-  title: "Q",
-  description: "Cues for mathematics.",
+  title: "if3t",
+  description: "If this, then that. Cues for mathematics.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#191919" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={franklin.variable}>
+    <html lang="en" className={franklin.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body>
         <StoreProvider>
+          <ThemeSync />
           <Shell>{children}</Shell>
         </StoreProvider>
       </body>

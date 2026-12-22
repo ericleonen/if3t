@@ -1,6 +1,6 @@
-# Q
+# if3t
 
-Cues for mathematics.
+If this, then that. Cues for mathematics.
 
 ```
 npm install
@@ -9,10 +9,11 @@ npm run dev
 
 ## Writing
 
-- `#`, `##`, `###` for sections. Every other line is a cue.
-- A cue must be an **iff** (`<=>` `<>` `==` `<->`) or a **then** (`=>` `>>` `->`), never both. Enter won’t create a new line until it is one.
-- `$…$` is rendered with KaTeX in display style.
-- Pasting several lines splits them into separate cues.
+- Type `# `, `## ` or `### ` at the start of a line for a section. Backspace at its start turns it back into a cue.
+- Every other line is a cue: an **iff** (`<=>` `<>` `==` `<->`) or a **then** (`=>` `>>` `->`), never both. Enter won’t start a new line until it is one.
+- Arrows are single characters: one backspace removes one.
+- `$` opens an equation popover; type LaTeX, then `$`, Enter or Esc to close. Click an equation to edit it. Backspace selects an equation, a second backspace deletes it. `$$` gives a literal dollar sign.
+- `⌘B` / `⌘I` for bold and italic. Pasting several lines splits them into separate cues.
 
 ## Practice
 
