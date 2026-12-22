@@ -41,6 +41,7 @@ type Props = {
   onBackspaceStart(body: string): void;
   onDeleteEnd(body: string): void;
   onArrowOut(dir: -1 | 1): void;
+  onMove(dir: -1 | 1, caret: number): void;
   onBlur(e: FocusEvent<HTMLDivElement>): void;
   onPasteLines(lines: string[], before: string, after: string): void;
   onOpenMath(chip: HTMLElement, isNew: boolean): void;
@@ -350,6 +351,11 @@ export function LineEditor(props: Props) {
         redo();
         return;
       }
+    }
+    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && (e.metaKey || e.ctrlKey) && e.shiftKey) {
+      e.preventDefault();
+      P.current.onMove(e.key === "ArrowUp" ? -1 : 1, serialize(el(), selPoint(el())).caret);
+      return;
     }
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       const dir = e.key === "ArrowUp" ? -1 : 1;

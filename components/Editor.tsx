@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 import { collectCards, countDue } from "@/lib/cards";
 import { chipTex, setChipTex } from "@/lib/dom";
+import { reorder, useDragList } from "@/lib/drag";
 import { uid } from "@/lib/id";
 import { DISPLAY_ARROW, ERROR_TEXT, isBlank, isHeading, normalizeArrows, parseLine } from "@/lib/parse";
 import { useLatched } from "@/lib/presence";
@@ -12,6 +13,7 @@ import { lineHTML } from "@/lib/render";
 import { useStore } from "@/lib/store";
 import type { Block } from "@/lib/types";
 import { LineEditor, cleanPastedLine, type CaretPos, type Level, type LineApi } from "./LineEditor";
+import { BlockMenu } from "./BlockMenu";
 import { MathPopover, type CloseMode } from "./MathPopover";
 import { PageMenu } from "./PageMenu";
 import { Tex } from "./Tex";
@@ -37,7 +39,7 @@ function clean(line: string) {
 let nonce = 0;
 
 export function Editor({ pageId }: { pageId: string }) {
-  const { pages, ready, cards: states, updatePage, deletePage } = useStore();
+  const { pages, sorted, ready, cards: states, updatePage, deletePage } = useStore();
   const page = pages.find((p) => p.id === pageId);
   const router = useRouter();
   const params = useSearchParams();
@@ -47,6 +49,10 @@ export function Editor({ pageId }: { pageId: string }) {
   const [flash, setFlash] = useState<{ id: string; msg: string; n: number } | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
   const [math, setMathState] = useState<MathState | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [moved, setMoved] = useState<{ ids: string[]; n: number } | null>(null);
+  const [announce, setAnnounce] = useState("");
+  const gripFocus = useRef<string | null>(null);
   const pop = useLatched(math, 120);
 
   const activeRef = useRef<string | null>(null);
@@ -109,6 +115,78 @@ export function Editor({ pageId }: { pageId: string }) {
     for (const b of page.blocks) if (isHeading(b.text)) m.set(b.id, collectCards(page, b.id).length);
     return m;
   }, [page]);
+
+  /** A heading drags its whole section; a cue drags alone. */
+  const groupOf = (id: string): string[] => {
+    const list = blocksRef.current;
+    const at = list.findIndex((b) => b.id === id);
+    if (at < 0) return [];
+    const { level } = split(list[at].text);
+    if (!level) return [id];
+    const ids = [id];
+    for (let i = at + 1; i < list.length; i++) {
+      const l = split(list[i].text).level;
+      if (l && l <= level) break;
+      ids.push(list[i].id);
+    }
+    return ids;
+  };
+
+  const describe = (id: string) => {
+    const b = blocksRef.current.find((x) => x.id === id);
+    const t = b ? split(b.text).body.replace(/\$[^$]*\$/g, "equation").slice(0, 40) : "";
+    return t || "line";
+  };
+
+  const moveGroup = (ids: string[], beforeId: string | null) => {
+    const list = blocksRef.current;
+    const next = reorder(list, ids, beforeId);
+    if (next.every((b, i) => b.id === list[i].id)) return null;
+    commit(next);
+    setMoved({ ids, n: ++nonce });
+    const at = next.findIndex((b) => b.id === ids[0]);
+    setAnnounce(`Moved “${describe(ids[0])}” to position ${at + 1} of ${next.length}.`);
+    return next;
+  };
+
+  const moveBy = (id: string, dir: -1 | 1) => {
+    const list = blocksRef.current;
+    const ids = groupOf(id);
+    const start = list.findIndex((b) => b.id === ids[0]);
+    const end = start + ids.length;
+    if (start < 0) return null;
+    if (dir < 0) return start > 0 ? moveGroup(ids, list[start - 1].id) : null;
+    if (end >= list.length) return null;
+    return moveGroup(ids, list[end + 1]?.id ?? null);
+  };
+
+  const drag = useDragList({
+    getEls: () => Array.from(document.querySelectorAll<HTMLElement>(".blocks > .block[data-id]")),
+    group: groupOf,
+    lane: () => document.querySelector<HTMLElement>(".blocks"),
+    onStart: () => {
+      setMenuFor(null);
+      if (mathRef.current) setMath(null);
+      activeRef.current = null;
+      setActive(null);
+      setCaret(null);
+      (document.activeElement as HTMLElement | null)?.blur?.();
+    },
+    onDrop: (ids, beforeId) => moveGroup(ids, beforeId),
+  });
+
+  useEffect(() => {
+    const id = gripFocus.current;
+    if (!id) return;
+    gripFocus.current = null;
+    document.querySelector<HTMLElement>(`#b-${id} .grip`)?.focus();
+  });
+
+  useEffect(() => {
+    if (!moved) return;
+    const t = setTimeout(() => setMoved(null), 700);
+    return () => clearTimeout(t);
+  }, [moved]);
 
   const closeMath = useCallback((mode: CloseMode, literal: boolean, tgt?: EventTarget | null) => {
     const m = mathRef.current;
@@ -260,7 +338,7 @@ export function Editor({ pageId }: { pageId: string }) {
           <PageMenu
             onDelete={() => {
               deletePage(pageId);
-              const rest = pages.filter((p) => p.id !== pageId);
+              const rest = sorted.filter((p) => p.id !== pageId);
               router.push(rest.length ? `/p/${rest[0].id}` : "/");
             }}
           />
@@ -301,10 +379,61 @@ export function Editor({ pageId }: { pageId: string }) {
               <div
                 key={b.id}
                 id={`b-${b.id}`}
+                data-id={b.id}
                 className={`block ${kind} ${isActive ? "active" : ""} ${highlight === b.id ? "flash" : ""} ${
+                  moved?.ids.includes(b.id) ? "just-moved" : ""
+                } ${menuFor === b.id ? "menu-open" : ""} ${
                   draft && !isActive ? "is-draft" : ""
                 }`}
               >
+                <button
+                  type="button"
+                  className="grip"
+                  aria-label={`Move or delete ${level ? "section" : "line"}`}
+                  aria-haspopup="menu"
+                  aria-expanded={menuFor === b.id}
+                  aria-keyshortcuts="Meta+Shift+ArrowUp Meta+Shift+ArrowDown"
+                  onPointerDown={(e) => drag(e, b.id, "handle")}
+                  onClick={() => setMenuFor((m) => (m === b.id ? null : b.id))}
+                  onKeyDown={(e) => {
+                    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && (e.metaKey || e.ctrlKey) && e.shiftKey) {
+                      e.preventDefault();
+                      gripFocus.current = b.id;
+                      moveBy(b.id, e.key === "ArrowUp" ? -1 : 1);
+                    }
+                  }}
+                >
+                  <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden>
+                    {[3, 8, 13].map((cy) => (
+                      <g key={cy}>
+                        <circle cx="2.5" cy={cy} r="1.3" fill="currentColor" />
+                        <circle cx="7.5" cy={cy} r="1.3" fill="currentColor" />
+                      </g>
+                    ))}
+                  </svg>
+                </button>
+                {menuFor === b.id && (
+                  <BlockMenu
+                    heading={!!level}
+                    onClose={(refocus) => {
+                      setMenuFor(null);
+                      if (refocus) document.querySelector<HTMLElement>(`#b-${b.id} .grip`)?.focus();
+                    }}
+                    onMove={(d) => {
+                      setMenuFor(null);
+                      gripFocus.current = b.id;
+                      moveBy(b.id, d);
+                    }}
+                    onDelete={() => {
+                      setMenuFor(null);
+                      const ids = groupOf(b.id).slice(0, 1);
+                      let next = blocksRef.current.filter((x) => !ids.includes(x.id));
+                      if (!next.length) next = [{ id: uid(), text: "" }];
+                      commit(next);
+                      setAnnounce("Deleted.");
+                    }}
+                  />
+                )}
                 {!level && <span className="bullet" aria-hidden />}
                 {isActive ? (
                   <>
@@ -327,6 +456,10 @@ export function Editor({ pageId }: { pageId: string }) {
                       }
                       onDeleteEnd={(nb) => onDeleteEnd(b.id, split(blocksRef.current[indexOf(b.id)]?.text ?? "").level, nb)}
                       onArrowOut={(d) => onArrowOut(b.id, d)}
+                      onMove={(d, c) => {
+                        const next = moveBy(b.id, d);
+                        if (next) activate(b.id, c, next);
+                      }}
                       onBlur={(e) => onBlur(b.id, e)}
                       onPasteLines={(ls, be, af) =>
                         onPasteLines(b.id, split(blocksRef.current[indexOf(b.id)]?.text ?? "").level, ls, be, af)
@@ -352,6 +485,9 @@ export function Editor({ pageId }: { pageId: string }) {
             );
           })}
           <div className="below" onMouseDown={clickBelow} aria-hidden />
+          <div className="sr-only" aria-live="polite">
+            {announce}
+          </div>
         </div>
       </article>
 

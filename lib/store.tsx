@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { uid } from "./id";
 import { createRepository } from "./repo";
 import { normalizeSnapshot } from "./repo/local";
+import { pagePos, positionBefore, sortPages } from "./pages";
 import { seedSnapshot } from "./seed";
 import { DEFAULT_SETTINGS, type CardState, type Page, type Settings, type Snapshot } from "./types";
 
@@ -15,7 +16,10 @@ type State = {
 };
 
 type Store = State & {
+  /** pages in sidebar order */
+  sorted: Page[];
   createPage(): Page;
+  movePage(id: string, beforeId: string | null): void;
   updatePage(id: string, patch: Partial<Pick<Page, "title" | "blocks">>): void;
   deletePage(id: string): void;
   recordReview(state: CardState): void;
@@ -82,7 +86,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const createPage = useCallback(() => {
     const now = Date.now();
-    const page: Page = { id: uid(), title: "", blocks: [{ id: uid(), text: "" }], createdAt: now, updatedAt: now };
+    const last = sortPages(stateRef.current.pages).at(-1);
+    const page: Page = {
+      id: uid(),
+      title: "",
+      blocks: [{ id: uid(), text: "" }],
+      position: last ? pagePos(last) + 1024 : now,
+      createdAt: now,
+      updatedAt: now,
+    };
     setState((s) => ({ ...s, pages: [...s.pages, page] }));
     void repo.savePage(page);
     return page;
@@ -98,6 +110,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       markDirty(next);
     },
     [markDirty],
+  );
+
+  const movePage = useCallback(
+    (id: string, beforeId: string | null) => {
+      const others = sortPages(stateRef.current.pages).filter((p) => p.id !== id);
+      const cur = stateRef.current.pages.find((p) => p.id === id);
+      if (!cur || beforeId === id) return;
+      const next = { ...cur, position: positionBefore(others, beforeId) };
+      stateRef.current = { ...stateRef.current, pages: stateRef.current.pages.map((p) => (p.id === id ? next : p)) };
+      setState(stateRef.current);
+      dirty.current.delete(id);
+      void repo.savePage(next);
+    },
+    [repo],
   );
 
   const deletePage = useCallback(
@@ -159,7 +185,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Store>(
     () => ({
       ...state,
+      sorted: sortPages(state.pages),
       createPage,
+      movePage,
       updatePage,
       deletePage,
       recordReview,
@@ -168,7 +196,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       importSnapshot,
       resetAll,
     }),
-    [state, createPage, updatePage, deletePage, recordReview, updateSettings, exportSnapshot, importSnapshot, resetAll],
+    [state, createPage, movePage, updatePage, deletePage, recordReview, updateSettings, exportSnapshot, importSnapshot, resetAll],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

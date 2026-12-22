@@ -4,6 +4,8 @@ export type Page = {
   id: string;
   title: string;
   blocks: Block[];
+  /** sidebar order; lower comes first. Falls back to createdAt. */
+  position?: number;
   createdAt: number;
   updatedAt: number;
 };

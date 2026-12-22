@@ -6,7 +6,7 @@ import { Wordmark } from "@/components/Sidebar";
 import { useStore } from "@/lib/store";
 
 export default function Home() {
-  const { ready, pages, createPage } = useStore();
+  const { ready, sorted: pages, createPage } = useStore();
   const router = useRouter();
 
   useEffect(() => {

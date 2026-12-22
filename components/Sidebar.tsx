@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { collectCards, countDue } from "@/lib/cards";
+import { useDragList } from "@/lib/drag";
 import { useStore } from "@/lib/store";
 
 export function Wordmark() {
@@ -44,7 +45,34 @@ function Icon({ name }: { name: keyof typeof icons }) {
 }
 
 export function Sidebar({ onSearch, onSettings, inert }: { onSearch(): void; onSettings(): void; inert?: boolean }) {
-  const { pages, cards, createPage, ready } = useStore();
+  const { pages, sorted, cards, createPage, movePage, ready } = useStore();
+  const side = useRef<HTMLElement>(null);
+  const [announce, setAnnounce] = useState("");
+  const [justMoved, setJustMoved] = useState<string | null>(null);
+  const refocus = useRef<string | null>(null);
+
+  const move = (id: string, beforeId: string | null) => {
+    movePage(id, beforeId);
+    setJustMoved(id);
+    setTimeout(() => setJustMoved((v) => (v === id ? null : v)), 700);
+    const title = pages.find((p) => p.id === id)?.title || "Untitled";
+    setAnnounce(`Moved ${title}.`);
+  };
+
+  const drag = useDragList({
+    getEls: () => Array.from(side.current?.querySelectorAll<HTMLElement>(".page-list > li[data-id]") ?? []),
+    group: (id) => [id],
+    scroller: () => side.current,
+    lane: () => side.current?.querySelector<HTMLElement>(".page-list") ?? null,
+    onDrop: (ids, beforeId) => move(ids[0], beforeId),
+  });
+
+  useEffect(() => {
+    const id = refocus.current;
+    if (!id) return;
+    refocus.current = null;
+    side.current?.querySelector<HTMLElement>(`li[data-id="${id}"] a`)?.focus();
+  });
   const router = useRouter();
   const params = useParams<{ id?: string }>();
   const [mod, setMod] = useState("Ctrl K");
@@ -66,7 +94,7 @@ export function Sidebar({ onSearch, onSettings, inert }: { onSearch(): void; onS
   };
 
   return (
-    <aside className="sidebar" id="sidebar" inert={inert} aria-label="Sidebar">
+    <aside className="sidebar" id="sidebar" inert={inert} aria-label="Sidebar" ref={side}>
       <Link href="/" className="wordmark">
         <Wordmark />
       </Link>
@@ -91,12 +119,31 @@ export function Sidebar({ onSearch, onSettings, inert }: { onSearch(): void; onS
         </div>
         <ul className="page-list">
           {ready &&
-            pages.map((p) => {
+            sorted.map((p, i) => {
               const n = due.get(p.id) ?? 0;
               const on = params?.id === p.id;
               return (
-                <li key={p.id}>
-                  <Link href={`/p/${p.id}`} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}>
+                <li key={p.id} data-id={p.id} className={justMoved === p.id ? "just-moved" : undefined}>
+                  <Link
+                    href={`/p/${p.id}`}
+                    className={on ? "on" : undefined}
+                    aria-current={on ? "page" : undefined}
+                    aria-keyshortcuts="Meta+Shift+ArrowUp Meta+Shift+ArrowDown"
+                    draggable={false}
+                    onPointerDown={(e) => drag(e, p.id, "press")}
+                    onContextMenu={(e) => {
+                      if (e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType === "touch") e.preventDefault();
+                    }}
+                    onKeyDown={(e) => {
+                      if ((e.key === "ArrowUp" || e.key === "ArrowDown") && (e.metaKey || e.ctrlKey) && e.shiftKey) {
+                        e.preventDefault();
+                        refocus.current = p.id;
+                        if (e.key === "ArrowUp") {
+                          if (i > 0) move(p.id, sorted[i - 1].id);
+                        } else if (i < sorted.length - 1) move(p.id, sorted[i + 2]?.id ?? null);
+                      }
+                    }}
+                  >
                     <span className="page-name">{p.title || "Untitled"}</span>
                     {n > 0 && (
                       <span className="due" aria-label={`${n} due`}>
@@ -109,6 +156,9 @@ export function Sidebar({ onSearch, onSettings, inert }: { onSearch(): void; onS
             })}
         </ul>
       </nav>
+      <div className="sr-only" aria-live="polite">
+        {announce}
+      </div>
     </aside>
   );
 }
