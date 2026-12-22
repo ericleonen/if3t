@@ -211,9 +211,9 @@ export function rangeFromPoint(x: number, y: number): Range | null {
   return d.caretRangeFromPoint?.(x, y) ?? null;
 }
 
-export function makeMathChip(): HTMLElement {
+export function makeMathChip(display = false): HTMLElement {
   const chip = document.createElement("span");
-  chip.className = "m empty";
+  chip.className = display ? "m display empty" : "m empty";
   chip.contentEditable = "false";
   chip.setAttribute("data-src", "");
   chip.setAttribute("role", "img");
@@ -221,11 +221,17 @@ export function makeMathChip(): HTMLElement {
   return chip;
 }
 
-export function setChipTex(chip: HTMLElement, tex: string) {
-  chip.setAttribute("data-src", tex ? `$${tex}$` : "");
+export function chipDisplay(chip: HTMLElement) {
+  return chip.classList.contains("display");
+}
+
+export function setChipTex(chip: HTMLElement, tex: string, display = chipDisplay(chip)) {
+  const d = display ? "$$" : "$";
+  chip.setAttribute("data-src", tex ? `${d}${tex}${d}` : "");
   chip.setAttribute("aria-label", tex || "equation");
   chip.classList.toggle("empty", !tex);
-  chip.innerHTML = tex ? renderMath(tex) : "";
+  chip.classList.toggle("display", display);
+  chip.innerHTML = tex ? renderMath(tex, display) : "";
 }
 
 export function chipTex(chip: HTMLElement) {

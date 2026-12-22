@@ -1,11 +1,13 @@
 import { uid } from "./id";
 import { DEFAULT_SETTINGS, type Page, type Snapshot } from "./types";
 
-function page(title: string, lines: string[], at: number): Page {
+type Line = string | [string, number];
+
+function page(title: string, lines: Line[], at: number): Page {
   return {
     id: uid(),
     title,
-    blocks: lines.map((text) => ({ id: uid(), text })),
+    blocks: lines.map((l) => (typeof l === "string" ? { id: uid(), text: l } : { id: uid(), text: l[0], indent: l[1] })),
     createdAt: at,
     updatedAt: at,
   };
@@ -28,7 +30,11 @@ export function seedSnapshot(): Snapshot {
           "# Differentiation",
           "## Mean value theorems",
           String.raw`Mean Value Theorem ⇔ $f$ continuous on $[a,b]$, differentiable on $(a,b)$ $\implies \exists\, c\in(a,b):\ f'(c)=\frac{f(b)-f(a)}{b-a}$`,
+          [String.raw`⇒ $f'=0$ on $(a,b)$ $\implies$ $f$ is constant on $[a,b]$`, 1],
+          [String.raw`⇒ $f' > 0$ on $(a,b)$ $\implies$ $f$ is strictly increasing`, 1],
           String.raw`Rolle's Theorem ⇔ $f$ continuous on $[a,b]$, differentiable on $(a,b)$, $f(a)=f(b)$ $\implies \exists\, c\in(a,b):\ f'(c)=0$`,
+          "## Fundamental theorem",
+          String.raw`FTC (part 2) ⇔ $$\int_a^b f'(x)\,dx = f(b) - f(a)$$`,
           "## Consequences",
           String.raw`$f$ differentiable at $a$ ⇒ $f$ continuous at $a$`,
           String.raw`$f'(x)=0$ for all $x\in(a,b)$ ⇒ $f$ is constant on $(a,b)$`,
@@ -50,7 +56,10 @@ export function seedSnapshot(): Snapshot {
           "Walras' law ⇔ $p\\cdot x(p,w) = w$ for all $p \\gg 0,\\ w>0$",
           "Roy's identity ⇔ $x_\\ell(p,w) = -\\frac{\\partial v(p,w)/\\partial p_\\ell}{\\partial v(p,w)/\\partial w}$",
           "Shephard's lemma ⇔ $h_\\ell(p,u) = \\frac{\\partial e(p,u)}{\\partial p_\\ell}$",
-          "$u$ continuous, $p \\gg 0$ ⇒ $B_{p,w}$ is compact ⇒ a utility maximizer exists",
+          "## Existence",
+          "Let $u$ be continuous and $p \\gg 0$, $w > 0$.",
+          ["$B_{p,w}$ is compact ⇒ a utility maximizer exists", 1],
+          ["$\\succsim$ strictly convex ⇒ the maximizer is unique", 1],
         ],
         now - 1,
       ),

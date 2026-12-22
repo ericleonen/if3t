@@ -1,4 +1,4 @@
-export type Block = { id: string; text: string };
+export type Block = { id: string; text: string; indent?: number };
 
 export type Page = {
   id: string;

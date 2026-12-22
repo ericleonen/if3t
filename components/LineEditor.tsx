@@ -42,6 +42,7 @@ type Props = {
   onDeleteEnd(body: string): void;
   onArrowOut(dir: -1 | 1): void;
   onMove(dir: -1 | 1, caret: number): void;
+  onIndent(dir: -1 | 1): boolean;
   onBlur(e: FocusEvent<HTMLDivElement>): void;
   onPasteLines(lines: string[], before: string, after: string): void;
   onOpenMath(chip: HTMLElement, isNew: boolean): void;
@@ -242,6 +243,20 @@ export function LineEditor(props: Props) {
 
   const enter = () => P.current.onEnter(serialize(el()).text);
 
+  /** "\" typed right before "$" means a literal dollar sign. */
+  const literalDollar = () => {
+    const root = el();
+    const at = selPoint(root);
+    if (!at || at.node.nodeType !== 3 || at.offset < 1) return false;
+    const t = at.node.nodeValue ?? "";
+    if (t[at.offset - 1] !== "\\") return false;
+    at.node.nodeValue = t.slice(0, at.offset - 1) + "$" + t.slice(at.offset);
+    setCaret(at.node, at.offset);
+    const s = serialize(root, selPoint(root));
+    emit(s.text, s.caret);
+    return true;
+  };
+
   useEffect(() => {
     const root = el();
     const onBefore = (e: InputEvent) => {
@@ -254,7 +269,7 @@ export function LineEditor(props: Props) {
         case "insertText":
           if (e.data === "$") {
             e.preventDefault();
-            openMath();
+            if (!literalDollar()) openMath();
           }
           return;
         case "deleteContentBackward":
@@ -379,6 +394,11 @@ export function LineEditor(props: Props) {
       }
       return;
     }
+    if (e.key === "Tab" && !e.metaKey && !e.ctrlKey && !e.altKey && P.current.level === 0) {
+      e.preventDefault();
+      P.current.onIndent(e.shiftKey ? -1 : 1);
+      return;
+    }
     if (e.key === "Escape") {
       e.preventDefault();
       el().blur();
@@ -394,9 +414,10 @@ export function LineEditor(props: Props) {
     const { text, caret } = serialize(root, selPoint(root));
     const before = text.slice(0, caret);
     const after = text.slice(caret);
-    const lines = raw.split(/\r?\n/).map(cleanPastedLine).filter(Boolean);
-    if (lines.length > 1) {
-      P.current.onPasteLines(lines, before, after);
+    const rows = raw.split(/\r?\n/).filter((l) => cleanPastedLine(l));
+    const lines = rows.map(cleanPastedLine);
+    if (rows.length > 1) {
+      P.current.onPasteLines(rows, before, after);
       return;
     }
     const ins = lines[0] ?? raw.replace(/\s+/g, " ");

@@ -9,6 +9,7 @@ export type CloseMode = "after" | "before" | null;
 export function MathPopover({
   chip,
   initial,
+  initialDisplay,
   isNew,
   closing,
   onChange,
@@ -16,12 +17,14 @@ export function MathPopover({
 }: {
   chip: HTMLElement;
   initial: string;
+  initialDisplay: boolean;
   isNew: boolean;
   closing: boolean;
-  onChange(tex: string): void;
+  onChange(tex: string, display: boolean): void;
   onClose(mode: CloseMode, literal: boolean, target?: EventTarget | null): void;
 }) {
   const [tex, setTex] = useState(initial);
+  const [display, setDisplay] = useState(initialDisplay);
   const [pos, setPos] = useState<{ left: number; top: number; above: boolean } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -44,7 +47,7 @@ export function MathPopover({
     setPos({ left, top, above });
   }, [chip, closing]);
 
-  useLayoutEffect(place, [place, tex, err]);
+  useLayoutEffect(place, [place, tex, err, display]);
 
   useEffect(() => {
     window.addEventListener("resize", place);
@@ -81,13 +84,25 @@ export function MathPopover({
   const update = (v: string) => {
     if (v.includes("$")) {
       const clean = v.replaceAll("$", "");
+      if (isNew && !display && tex === "" && clean === "") {
+        setDisplay(true);
+        onChange("", true);
+        return;
+      }
       setTex(clean);
-      onChange(clean);
-      onClose("after", isNew && clean === "");
+      onChange(clean, display);
+      onClose("after", false);
       return;
     }
     setTex(v);
-    onChange(v);
+    onChange(v, display);
+  };
+
+  const toggle = () => {
+    const d = !display;
+    setDisplay(d);
+    onChange(tex, d);
+    input.current?.focus();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -134,6 +149,16 @@ export function MathPopover({
           enterKeyHint="done"
           readOnly={closing}
         />
+        <button
+          type="button"
+          className={`btn small mode ${display ? "on" : ""}`}
+          aria-pressed={display}
+          title="Block equation"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={toggle}
+        >
+          Block
+        </button>
         <button
           type="button"
           className="btn primary small"

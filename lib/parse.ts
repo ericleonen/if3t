@@ -91,11 +91,15 @@ export function normalizeArrows(text: string, caret = text.length): { text: stri
   return { text: out, caret: at < 0 ? out.length : at };
 }
 
-export type CardError = "empty" | "none" | "mixed" | "blank";
+export type CardError = "empty" | "mixed" | "blank";
 
+/**
+ * A line is plain (kind null, no error), a cue (kind set), or broken (error).
+ * `lead` marks a line that starts with an arrow: its first cue is the line it is nested under.
+ */
 export type Parsed =
   | { type: "heading"; level: 1 | 2 | 3; text: string }
-  | { type: "card"; kind: Kind | null; parts: string[]; error?: CardError };
+  | { type: "card"; kind: Kind | null; parts: string[]; lead?: boolean; error?: CardError };
 
 const HEADING = /^(#{1,3})\s+(.*)$/;
 
@@ -135,16 +139,17 @@ export function parseLine(raw: string): Parsed {
   }
   parts.push(cur.trim());
 
-  if (kinds.size === 0) return { type: "card", kind: null, parts, error: "none" };
+  if (kinds.size === 0) return { type: "card", kind: null, parts };
   if (kinds.size > 1) return { type: "card", kind: null, parts, error: "mixed" };
   const kind = [...kinds][0];
-  if (parts.some((p) => !p)) return { type: "card", kind, parts, error: "blank" };
-  return { type: "card", kind, parts };
+  const lead = parts[0] === "" && parts.length > 1;
+  if (lead) parts.shift();
+  if (parts.some((p) => !p)) return { type: "card", kind, parts, lead, error: "blank" };
+  return { type: "card", kind, parts, lead };
 }
 
 export const ERROR_TEXT: Record<CardError, string> = {
   empty: "",
-  none: "needs ⇔ or ⇒",
   mixed: "one kind of arrow per line",
   blank: "empty cue",
 };

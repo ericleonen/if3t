@@ -10,11 +10,11 @@ export function escapeHtml(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-export function renderMath(tex: string): string {
+export function renderMath(tex: string, display = false): string {
   try {
-    return katex.renderToString("\\displaystyle " + tex, {
+    return katex.renderToString(display ? tex : "\\displaystyle " + tex, {
       throwOnError: false,
-      displayMode: false,
+      displayMode: display,
       strict: "ignore",
       output: "htmlAndMathml",
     });
@@ -48,10 +48,12 @@ function prose(s: string) {
 }
 
 function mathChip(tex: string, src: string, editable: boolean) {
-  if (!editable) return `<span class="m">${renderMath(tex)}</span>`;
-  return `<span class="m" contenteditable="false" data-src="${escapeHtml(src)}" role="img" aria-label="${escapeHtml(
+  const display = src.startsWith("$$");
+  const cls = display ? "m display" : "m";
+  if (!editable) return `<span class="${cls}">${renderMath(tex, display)}</span>`;
+  return `<span class="${cls}" contenteditable="false" data-src="${escapeHtml(src)}" role="img" aria-label="${escapeHtml(
     tex,
-  )}">${renderMath(tex)}</span>`;
+  )}">${renderMath(tex, display)}</span>`;
 }
 
 function arrowChip(ch: string, src: string, editable: boolean) {

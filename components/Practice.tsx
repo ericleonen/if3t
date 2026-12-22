@@ -156,6 +156,15 @@ export function Practice({ pageId, sectionId }: { pageId: string; sectionId: str
       {queue && current ? (
         <section className="stage" key={current.id}>
           <div className="crumbs">{current.card.path.join("  ·  ")}</div>
+          {current.card.context.length > 0 && (
+            <ol className="context" aria-label="Context">
+              {current.card.context.map((c, i) => (
+                <li key={i} style={{ "--d": i } as React.CSSProperties}>
+                  <Tex text={c} />
+                </li>
+              ))}
+            </ol>
+          )}
           <Prompt item={current} revealed={revealed} onReveal={() => setRevealed(true)} />
           <div className="sr-only" aria-live="polite">
             {revealed ? "Answer shown. Rate it bad, ok, or good." : `Card ${done + 1} of ${total}.`}

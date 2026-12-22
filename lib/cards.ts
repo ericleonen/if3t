@@ -1,9 +1,12 @@
-import { parseLine, type Kind } from "./parse";
+import { normalizeArrows, parseLine, type Kind } from "./parse";
 import type { CardState, Page } from "./types";
 
 /**
  * iff  (n cues): one card per cue — given that cue, recall the others.
  * then (n cues): one card per step j ≥ 1 — given cues [0, j), recall what follows.
+ * A line nested under another shows its ancestors as context.
+ * A line starting with an arrow uses its parent line as the first cue:
+ *   "⇔ C" under P is the iff {P, C} (both ways); "⇒ C" under P is the chain P ⇒ C (forward only).
  * `level` (stored in CardState) is how many cues must be produced; it grows with good ratings.
  */
 export type Card = {
@@ -15,11 +18,13 @@ export type Card = {
   anchor: number;
   maxLevel: number;
   path: string[];
+  context: string[];
 };
 
 export function collectCards(page: Page, sectionId?: string | null): Card[] {
   const cards: Card[] = [];
   const path = ["", "", ""];
+  const stack: string[] = [];
   let inScope = !sectionId;
   let scopeLevel = 0;
 
@@ -36,36 +41,31 @@ export function collectCards(page: Page, sectionId?: string | null): Card[] {
       }
       path[p.level - 1] = p.text;
       for (let l = p.level; l < 3; l++) path[l] = "";
+      stack.length = 0;
       continue;
     }
+
+    const depth = Math.min(b.indent ?? 0, stack.length);
+    stack.length = depth;
+    const ancestors = stack.filter(Boolean);
+    stack[depth] = normalizeArrows(b.text).text.trim();
+
     if (!inScope || p.error || !p.kind) continue;
 
-    const n = p.parts.length;
-    const crumbs = path.filter(Boolean);
+    let parts = p.parts;
+    let context = ancestors;
+    if (p.lead) {
+      if (!ancestors.length) continue;
+      parts = [ancestors[ancestors.length - 1].replace(/^[⇔⇒]\s*/, ""), ...p.parts];
+      context = ancestors.slice(0, -1);
+    }
+
+    const n = parts.length;
+    const base = { pageId: page.id, blockId: b.id, parts, path: path.filter(Boolean), context };
     if (p.kind === "iff") {
-      for (let i = 0; i < n; i++)
-        cards.push({
-          key: `${b.id}:i${i}`,
-          pageId: page.id,
-          blockId: b.id,
-          kind: "iff",
-          parts: p.parts,
-          anchor: i,
-          maxLevel: n - 1,
-          path: crumbs,
-        });
+      for (let i = 0; i < n; i++) cards.push({ ...base, key: `${b.id}:i${i}`, kind: "iff", anchor: i, maxLevel: n - 1 });
     } else {
-      for (let j = 1; j < n; j++)
-        cards.push({
-          key: `${b.id}:t${j}`,
-          pageId: page.id,
-          blockId: b.id,
-          kind: "then",
-          parts: p.parts,
-          anchor: j,
-          maxLevel: n - j,
-          path: crumbs,
-        });
+      for (let j = 1; j < n; j++) cards.push({ ...base, key: `${b.id}:t${j}`, kind: "then", anchor: j, maxLevel: n - j });
     }
   }
   return cards;

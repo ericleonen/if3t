@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 import { collectCards, countDue } from "@/lib/cards";
-import { chipTex, setChipTex } from "@/lib/dom";
+import { chipDisplay, chipTex, setChipTex } from "@/lib/dom";
 import { reorder, useDragList } from "@/lib/drag";
+import { indentOf, leadingLevels, maxIndentAfter, normalizeIndents, rebase, shiftIndent, subtree } from "@/lib/outline";
 import { uid } from "@/lib/id";
 import { DISPLAY_ARROW, ERROR_TEXT, isBlank, isHeading, normalizeArrows, parseLine } from "@/lib/parse";
 import { useLatched } from "@/lib/presence";
@@ -19,7 +20,7 @@ import { PageMenu } from "./PageMenu";
 import { Tex } from "./Tex";
 
 type CaretReq = { id: string; pos: CaretPos; n: number };
-type MathState = { blockId: string; chip: HTMLElement; isNew: boolean; initial: string; n: number };
+type MathState = { blockId: string; chip: HTMLElement; isNew: boolean; initial: string; display: boolean; n: number };
 
 const HEAD = /^(#{1,3})\s+/;
 
@@ -33,7 +34,7 @@ function join(level: Level, body: string) {
 }
 
 function clean(line: string) {
-  return isHeading(line) ? line : normalizeArrows(line).text;
+  return isHeading(line) ? line : normalizeArrows(line).text.replace(/^ ([⇔⇒]) /, "$1 ");
 }
 
 let nonce = 0;
@@ -69,8 +70,9 @@ export function Editor({ pageId }: { pageId: string }) {
   };
 
   const commit = (blocks: Block[]) => {
-    blocksRef.current = blocks;
-    updatePage(pageId, { blocks });
+    const next = normalizeIndents(blocks);
+    blocksRef.current = next;
+    updatePage(pageId, { blocks: next });
   };
 
   const activate = (id: string | null, pos: CaretPos = "end", blocks = blocksRef.current) => {
@@ -122,7 +124,7 @@ export function Editor({ pageId }: { pageId: string }) {
     const at = list.findIndex((b) => b.id === id);
     if (at < 0) return [];
     const { level } = split(list[at].text);
-    if (!level) return [id];
+    if (!level) return subtree(list, id);
     const ids = [id];
     for (let i = at + 1; i < list.length; i++) {
       const l = split(list[i].text).level;
@@ -140,8 +142,9 @@ export function Editor({ pageId }: { pageId: string }) {
 
   const moveGroup = (ids: string[], beforeId: string | null) => {
     const list = blocksRef.current;
-    const next = reorder(list, ids, beforeId);
-    if (next.every((b, i) => b.id === list[i].id)) return null;
+    const root = indentOf(list.find((b) => b.id === ids[0]));
+    const next = rebase(reorder(list, ids, beforeId), ids, root);
+    if (next.every((b, i) => b.id === list[i].id && b.indent === list[i].indent)) return null;
     commit(next);
     setMoved({ ids, n: ++nonce });
     const at = next.findIndex((b) => b.id === ids[0]);
@@ -155,9 +158,32 @@ export function Editor({ pageId }: { pageId: string }) {
     const start = list.findIndex((b) => b.id === ids[0]);
     const end = start + ids.length;
     if (start < 0) return null;
-    if (dir < 0) return start > 0 ? moveGroup(ids, list[start - 1].id) : null;
+    const mine = indentOf(list[start]);
+    const heading = isHeading(list[start].text);
+    if (dir < 0) {
+      if (start === 0) return null;
+      let k = start - 1;
+      if (!heading) while (k > 0 && !isHeading(list[k].text) && indentOf(list[k]) > mine) k--;
+      return moveGroup(ids, list[k].id);
+    }
     if (end >= list.length) return null;
-    return moveGroup(ids, list[end + 1]?.id ?? null);
+    const nxt = list[end];
+    const span = heading || isHeading(nxt.text) ? groupOf(nxt.id).length : subtree(list, nxt.id).length;
+    const skip = !heading && isHeading(nxt.text) ? 1 : span;
+    return moveGroup(ids, list[end + skip]?.id ?? null);
+  };
+
+  /** Tab / Shift+Tab: the line takes its nested lines with it. */
+  const indentBy = (id: string, dir: -1 | 1) => {
+    const list = blocksRef.current;
+    const at = list.findIndex((b) => b.id === id);
+    if (at < 0 || isHeading(list[at].text)) return false;
+    const cur = indentOf(list[at]);
+    if (dir > 0 && cur + 1 > maxIndentAfter(list[at - 1])) return false;
+    if (dir < 0 && cur === 0) return false;
+    commit(shiftIndent(list, subtree(list, id), dir));
+    setAnnounce(dir > 0 ? `Indented to level ${cur + 1}.` : cur - 1 ? `Outdented to level ${cur - 1}.` : "Outdented.");
+    return true;
   };
 
   const drag = useDragList({
@@ -232,13 +258,20 @@ export function Editor({ pageId }: { pageId: string }) {
     const p = parseLine(join(level, body));
     if (p.type === "heading") {
       if (!p.text) return;
+    } else if (p.error === "empty") {
+      if (indentBy(id, -1)) return;
+      if (!body) return;
     } else if (p.error) {
-      if (p.error !== "empty") setFlash({ id, msg: ERROR_TEXT[p.error], n: Date.now() });
+      setFlash({ id, msg: ERROR_TEXT[p.error], n: Date.now() });
       return;
     }
     const list = blocksRef.current;
     const at = indexOf(id);
-    const nb: Block = { id: uid(), text: "" };
+    const cur = list[at];
+    const after = list[at + 1];
+    let indent = level ? 0 : indentOf(cur);
+    if (!level && after && !isHeading(after.text) && indentOf(after) > indent) indent += 1;
+    const nb: Block = indent ? { id: uid(), text: "", indent } : { id: uid(), text: "" };
     activate(nb.id, 0, [...list.slice(0, at + 1), nb, ...list.slice(at + 1)]);
   };
 
@@ -248,6 +281,7 @@ export function Editor({ pageId }: { pageId: string }) {
       commit(list.map((b) => (b.id === id ? { ...b, text: body } : b)));
       return;
     }
+    if (indentBy(id, -1)) return;
     const at = indexOf(id);
     if (at > 0) {
       const prev = split(list[at - 1].text);
@@ -288,11 +322,20 @@ export function Editor({ pageId }: { pageId: string }) {
     if (activeRef.current === id && !mathRef.current) activate(null);
   };
 
-  const onPasteLines = (id: string, level: Level, lines: string[], before: string, after: string) => {
+  const onPasteLines = (id: string, level: Level, raw: string[], before: string, after: string) => {
     const list = blocksRef.current;
     const at = indexOf(id);
+    const rows = raw.filter((l) => cleanPastedLine(l));
+    if (!rows.length) return;
+    const lines = rows.map(cleanPastedLine);
+    const rel = rows.map(leadingLevels);
+    const min = Math.min(...rel);
+    const base = level ? 0 : indentOf(list[at]);
     const first = { ...list[at], text: clean(join(level, before + lines[0])) };
-    const rest = lines.slice(1).map((t) => ({ id: uid(), text: clean(t) }));
+    const rest: Block[] = lines.slice(1).map((t, i) => {
+      const indent = base + rel[i + 1] - min;
+      return indent ? { id: uid(), text: clean(t), indent } : { id: uid(), text: clean(t) };
+    });
     const last = rest[rest.length - 1];
     const lastBody = split(last.text);
     const caretPos = lastBody.body.length;
@@ -302,7 +345,7 @@ export function Editor({ pageId }: { pageId: string }) {
   };
 
   const onOpenMath = (id: string, chip: HTMLElement, isNew: boolean) => {
-    setMath({ blockId: id, chip, isNew, initial: chipTex(chip), n: ++nonce });
+    setMath({ blockId: id, chip, isNew, initial: chipTex(chip), display: chipDisplay(chip), n: ++nonce });
   };
 
   const clickBelow = (e: React.MouseEvent) => {
@@ -374,7 +417,11 @@ export function Editor({ pageId }: { pageId: string }) {
             const { level, body } = split(b.text);
             const parsed = parseLine(b.text);
             const kind = level ? `h${level}` : "line";
-            const draft = !level && parsed.type === "card" && !!parsed.error && parsed.error !== "empty";
+            const indent = level ? 0 : indentOf(b);
+            const card = parsed.type === "card" ? parsed : null;
+            const orphan = !!card?.lead && (indent === 0 || i === 0);
+            const draft = !level && !!card && ((!!card.error && card.error !== "empty") || orphan);
+            const cue = !!card?.kind && !card.error && !orphan;
             return (
               <div
                 key={b.id}
@@ -382,9 +429,11 @@ export function Editor({ pageId }: { pageId: string }) {
                 data-id={b.id}
                 className={`block ${kind} ${isActive ? "active" : ""} ${highlight === b.id ? "flash" : ""} ${
                   moved?.ids.includes(b.id) ? "just-moved" : ""
-                } ${menuFor === b.id ? "menu-open" : ""} ${
-                  draft && !isActive ? "is-draft" : ""
+                } ${menuFor === b.id ? "menu-open" : ""} ${draft && !isActive ? "is-draft" : ""} ${
+                  card?.lead ? "is-lead" : ""
                 }`}
+                style={indent ? ({ "--indent": indent } as React.CSSProperties) : undefined}
+                title={orphan && !isActive ? "Indent this under a line (Tab) to make it a corollary" : undefined}
               >
                 <button
                   type="button"
@@ -434,7 +483,7 @@ export function Editor({ pageId }: { pageId: string }) {
                     }}
                   />
                 )}
-                {!level && <span className="bullet" aria-hidden />}
+                {!level && <span className={`bullet ${cue ? "is-cue" : "is-plain"}`} aria-hidden />}
                 {isActive ? (
                   <>
                     <LineEditor
@@ -456,6 +505,7 @@ export function Editor({ pageId }: { pageId: string }) {
                       }
                       onDeleteEnd={(nb) => onDeleteEnd(b.id, split(blocksRef.current[indexOf(b.id)]?.text ?? "").level, nb)}
                       onArrowOut={(d) => onArrowOut(b.id, d)}
+                      onIndent={(d) => indentBy(b.id, d)}
                       onMove={(d, c) => {
                         const next = moveBy(b.id, d);
                         if (next) activate(b.id, c, next);
@@ -496,12 +546,13 @@ export function Editor({ pageId }: { pageId: string }) {
           key={pop.item.n}
           chip={pop.item.chip}
           initial={pop.item.initial}
+          initialDisplay={pop.item.display}
           isNew={pop.item.isNew}
           closing={pop.closing}
-          onChange={(tex) => {
+          onChange={(tex, display) => {
             const m = mathRef.current;
             if (!m) return;
-            setChipTex(m.chip, tex);
+            setChipTex(m.chip, tex, display);
             apis.current.get(m.blockId)?.sync();
           }}
           onClose={closeMath}
@@ -553,7 +604,7 @@ function BlockView({
   }
 
   const parsed = parseLine(body);
-  if (parsed.type === "card" && !parsed.error && parsed.kind && parsed.parts.length > 2) {
+  if (parsed.type === "card" && !parsed.error && parsed.kind && !parsed.lead && parsed.parts.length > 2) {
     const arrow = DISPLAY_ARROW[parsed.kind];
     return (
       <div {...common}>
