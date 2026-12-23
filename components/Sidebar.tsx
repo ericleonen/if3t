@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { collectCards, countDue } from "@/lib/cards";
 import { useDragList } from "@/lib/drag";
+import { useAccount } from "@/lib/account";
 import { useStore } from "@/lib/store";
+import { SYNC_TEXT } from "./AccountPage";
 
 export function Wordmark() {
   return (
@@ -41,6 +43,45 @@ function Icon({ name }: { name: keyof typeof icons }) {
     <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden className="ico">
       {icons[name]}
     </svg>
+  );
+}
+
+function AccountFooter() {
+  const { cloud, status, user } = useAccount();
+  const { sync, adopted, dismissAdopted } = useStore();
+  const params = usePathname();
+  if (!cloud || status === "loading") return null;
+  return (
+    <div className="side-foot">
+      {adopted > 0 && (
+        <div className="adopted" role="status">
+          <span>
+            Moved {adopted} {adopted === 1 ? "page" : "pages"} from this browser into your account.
+          </span>
+          <button className="icon-btn" aria-label="Dismiss" onClick={dismissAdopted}>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+              <path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+      )}
+      {status === "user" && user ? (
+        <Link href="/account" className={`acct-chip ${params === "/account" ? "on" : ""}`} aria-current={params === "/account" ? "page" : undefined}>
+          <span className="avatar" aria-hidden>
+            {(user.name || user.email).slice(0, 1).toUpperCase()}
+          </span>
+          <span className="acct-name">{user.name || user.email}</span>
+          <span className={`sync-dot ${sync}`} title={SYNC_TEXT[sync]} role="img" aria-label={SYNC_TEXT[sync]} />
+        </Link>
+      ) : (
+        <div className="guest">
+          <span>Saved in this browser only.</span>
+          <Link href="/login" className="btn small">
+            Sign in
+          </Link>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -159,6 +200,7 @@ export function Sidebar({ onSearch, onSettings, inert }: { onSearch(): void; onS
       <div className="sr-only" aria-live="polite">
         {announce}
       </div>
+      <AccountFooter />
     </aside>
   );
 }

@@ -1,12 +1,13 @@
 import type { CardState, Page, Settings, Snapshot } from "../types";
 
+export type SyncStatus = "synced" | "saving" | "offline" | "error" | "signed-out";
+
 /**
  * Persistence boundary. Everything above this is storage-agnostic.
- * A cloud implementation (Supabase, Postgres via API routes, etc.) only needs to
- * implement these methods for the signed-in user.
+ * LocalRepository keeps data in this browser; CloudRepository syncs it to the signed-in account.
  */
 export interface Repository {
-  /** null when there is no data yet (first visit) */
+  /** null when there is no data yet (first visit / new account) */
   load(): Promise<Snapshot | null>;
   savePage(page: Page): Promise<void>;
   deletePage(id: string): Promise<void>;
@@ -14,6 +15,8 @@ export interface Repository {
   deleteCardStates(keys: string[]): Promise<void>;
   saveSettings(settings: Settings): Promise<void>;
   replaceAll(snapshot: Snapshot): Promise<void>;
+  onStatus?(fn: (s: SyncStatus) => void): () => void;
+  flush?(opts?: { keepalive?: boolean }): Promise<boolean>;
 }
 
 export type Session = { userId: string; mode: "local" | "cloud" };

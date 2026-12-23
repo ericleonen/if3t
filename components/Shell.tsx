@@ -7,9 +7,11 @@ import { SearchDialog } from "./SearchDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { Sidebar } from "./Sidebar";
 
+const AUTH_ROUTES = new Set(["/login", "/signup", "/forgot", "/reset-password"]);
+
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
-  const bare = pathname.endsWith("/practice");
+  const bare = pathname.endsWith("/practice") || AUTH_ROUTES.has(pathname);
   const narrow = useMedia("(max-width: 760px)");
   const [search, setSearch] = useState(false);
   const [settings, setSettings] = useState(false);

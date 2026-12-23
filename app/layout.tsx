@@ -5,6 +5,7 @@ import "katex/dist/katex.min.css";
 import "./globals.css";
 import { Shell } from "@/components/Shell";
 import { ThemeSync, themeBootScript } from "@/components/ThemeSync";
+import { AccountProvider } from "@/lib/account";
 import { StoreProvider } from "@/lib/store";
 
 const franklin = Libre_Franklin({
@@ -34,10 +35,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
       <body>
-        <StoreProvider>
-          <ThemeSync />
-          <Shell>{children}</Shell>
-        </StoreProvider>
+        <AccountProvider cloud={!!process.env.DATABASE_URL}>
+          <StoreProvider>
+            <ThemeSync />
+            <Shell>{children}</Shell>
+          </StoreProvider>
+        </AccountProvider>
       </body>
     </html>
   );

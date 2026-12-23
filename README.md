@@ -27,11 +27,27 @@ npm run dev
 - Each card starts by asking for one cue. Good ratings raise how many you must produce; bad ratings lower it.
 - Scheduling is in `lib/srs.ts` (an SM‑2 variant plus jitter).
 
-## Storage
+## Accounts & storage
 
-All persistence goes through the `Repository` interface in `lib/repo/types.ts`.
-`lib/repo/index.ts` currently returns a `localStorage` implementation keyed by user id.
-To move to a cloud database, implement `Repository` against your backend and return it from
-`createRepository(session)` once the user is signed in. Nothing in `components/` touches storage directly.
+Without an account, everything stays in this browser (`localStorage`).
+With `DATABASE_URL` set, people can sign up (email + password, optionally Google/GitHub) and their pages,
+practice history and settings live in Postgres (Neon). The first sign-in moves pages written as a guest into the account.
+
+- Auth: [Better Auth](https://better-auth.com), mounted at `/api/auth/*` (`lib/server/auth.ts`).
+- Data: `/api/data` (`app/api/data/route.ts`), every query scoped to the signed-in user. Last edit wins per page.
+- Client: `lib/repo/cloud.ts` keeps a local copy for instant loads and offline use, and an outbox that retries until the server has every change.
+- Schema: `lib/server/schema.ts` (Drizzle). After changing it run `npm run db:generate` and commit the new file in `drizzle/`. Migrations apply automatically on Vercel builds (`vercel-build`), or with `npm run db:migrate`.
+
+Environment variables are listed in `.env.example`.
+
+### Local development with a database
+
+```bash
+cp .env.example .env.local   # fill in DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL=http://localhost:3000
+npm run db:migrate
+npm run dev
+```
+
+Without `RESEND_API_KEY`, password-reset links are printed to the dev server's log.
 
 Card progress is keyed by `blockId:index`; editing a line keeps its progress, reordering cues inside a line shifts it.
