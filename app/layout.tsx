@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Libre_Franklin } from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import "katex/dist/katex.min.css";
 import "./globals.css";
@@ -8,9 +8,12 @@ import { ThemeSync, themeBootScript } from "@/components/ThemeSync";
 import { AccountProvider } from "@/lib/account";
 import { StoreProvider } from "@/lib/store";
 
-const franklin = Libre_Franklin({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+// Bundled (SIL OFL, see app/fonts) so builds never depend on reaching Google Fonts.
+const franklin = localFont({
+  src: "./fonts/LibreFranklin-latin-wght.woff2",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
   variable: "--font-franklin",
 });
 
