@@ -8,13 +8,14 @@ import { ThemeSync, themeBootScript } from "@/components/ThemeSync";
 import { AccountProvider } from "@/lib/account";
 import { StoreProvider } from "@/lib/store";
 
-// Bundled (SIL OFL, see app/fonts) so builds never depend on reaching Google Fonts.
-const franklin = localFont({
-  src: "./fonts/LibreFranklin-latin-wght.woff2",
-  weight: "100 900",
-  style: "normal",
+// Geist, bundled (SIL OFL, see app/fonts) so builds never depend on a font CDN.
+const sans = localFont({
+  src: [
+    { path: "./fonts/Geist-latin-wght.woff2", weight: "100 900", style: "normal" },
+    { path: "./fonts/Geist-latin-wght-italic.woff2", weight: "100 900", style: "italic" },
+  ],
   display: "swap",
-  variable: "--font-franklin",
+  variable: "--font-sans",
 });
 
 export const metadata: Metadata = {
@@ -27,13 +28,13 @@ export const viewport: Viewport = {
   initialScale: 1,
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#191919" },
+    { media: "(prefers-color-scheme: dark)", color: "#161618" },
   ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={franklin.variable} suppressHydrationWarning>
+    <html lang="en" className={sans.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>

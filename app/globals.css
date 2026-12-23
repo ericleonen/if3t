@@ -1,14 +1,14 @@
 :root {
   color-scheme: light;
   --paper: #ffffff;
-  --side: #f9fafb;
-  --ink: #1f1f1f;
-  --ink-2: #3d3d3d;
-  --muted: #6b6b6b;
-  --faint: #a9a9a9;
-  --rule: #ebebeb;
-  --hover: rgba(30, 40, 50, 0.055);
-  --press: rgba(30, 40, 50, 0.09);
+  --side: #fafafa;
+  --ink: #18181b;
+  --ink-2: #3f3f46;
+  --muted: #71717a;
+  --faint: #a1a1aa;
+  --rule: #e9e9ec;
+  --hover: rgba(24, 24, 27, 0.05);
+  --press: rgba(24, 24, 27, 0.09);
 
   --blue: #a7d8ff;
   --blue-soft: #ebf5ff;
@@ -26,16 +26,17 @@
   --good-soft: #e7f3e5;
   --good-ink: #36692f;
 
-  --btn: #1f1f1f;
+  --btn: #18181b;
   --btn-ink: #ffffff;
-  --btn-hover: #383838;
+  --btn-hover: #27272a;
 
   --overlay: rgba(15, 15, 15, 0.22);
   --shadow: 0 0 0 1px rgba(15, 15, 15, 0.05), 0 3px 6px rgba(15, 15, 15, 0.08), 0 9px 24px rgba(15, 15, 15, 0.14);
   --shadow-sm: 0 0 0 1px rgba(15, 15, 15, 0.06), 0 2px 4px rgba(15, 15, 15, 0.06);
 
-  --sans: var(--font-franklin), "Franklin Gothic", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --serif: Georgia, "Times New Roman", Times, serif;
+  --sans: var(--font-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  /* arrows use the math font so they match the equations around them */
+  --math: KaTeX_Main, "Times New Roman", serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   --side-w: 248px;
@@ -44,13 +45,13 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #191919;
-  --side: #1f1f1f;
-  --ink: #ebebea;
-  --ink-2: #cfcfcd;
-  --muted: #9b9b9b;
-  --faint: #5c5c5c;
-  --rule: #2d2d2d;
+  --paper: #161618;
+  --side: #1c1c1f;
+  --ink: #f4f4f5;
+  --ink-2: #d4d4d8;
+  --muted: #a1a1aa;
+  --faint: #52525b;
+  --rule: #2a2a2e;
   --hover: rgba(255, 255, 255, 0.06);
   --press: rgba(255, 255, 255, 0.1);
 
@@ -70,8 +71,8 @@
   --good-soft: #1f3320;
   --good-ink: #a9d9a3;
 
-  --btn: #ebebea;
-  --btn-ink: #191919;
+  --btn: #f4f4f5;
+  --btn-ink: #18181b;
   --btn-hover: #ffffff;
 
   --overlay: rgba(0, 0, 0, 0.5);
@@ -393,20 +394,19 @@ code {
 }
 
 .wordmark-text {
-  font-family: var(--serif);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34em;
   font-weight: 700;
-  font-size: 1.55rem;
-  letter-spacing: -0.01em;
+  font-size: 1.4rem;
+  letter-spacing: -0.04em;
   line-height: 1;
 }
 
-.wordmark-text .three {
-  display: inline-block;
-  background: var(--yellow);
-  color: #1f1f1f;
-  padding: 0 0.12em;
-  margin: 0 0.04em;
-  border-radius: 3px;
+.logo-mark {
+  flex: none;
+  width: 1.12em;
+  height: 1.12em;
 }
 
 .menu-list {
@@ -625,11 +625,10 @@ code {
   padding: 0;
   margin: 0;
   background: transparent;
-  font-family: var(--serif);
-  font-weight: 700;
-  font-size: 2.6rem;
+  font-weight: 650;
+  font-size: 2.4rem;
   line-height: 1.15;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.03em;
 }
 
 .doc-title::placeholder {
@@ -734,7 +733,7 @@ code {
 .arr {
   display: inline-block;
   color: var(--blue-ink);
-  font-family: var(--serif);
+  font-family: var(--math);
   margin: 0 0.5em;
   white-space: nowrap;
   user-select: none;
@@ -821,19 +820,19 @@ code {
 
 .block.h1 .view,
 .editable.h1 {
-  font-family: var(--serif);
-  font-weight: 700;
-  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-size: 1.45rem;
   line-height: 1.35;
   padding: 4px 0;
 }
 
 .block.h2 .view,
 .editable.h2 {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-style: italic;
-  font-size: 1.25rem;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  color: var(--ink-2);
+  font-size: 1.1rem;
   line-height: 1.4;
   padding: 4px 0;
 }
@@ -1098,8 +1097,7 @@ code {
 }
 
 .hit-title {
-  font-family: var(--serif);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .hit-line {
@@ -1108,8 +1106,7 @@ code {
 }
 
 .hit-line.is-heading {
-  font-family: var(--serif);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .hit-page {
@@ -1132,8 +1129,9 @@ code {
 }
 
 .dialog-head h2 {
-  font-family: var(--serif);
-  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-size: 1.25rem;
   margin: 0;
 }
 
@@ -1299,7 +1297,7 @@ code {
 }
 
 .prompt-arrow {
-  font-family: var(--serif);
+  font-family: var(--math);
   color: var(--blue-ink);
   font-size: 1.3rem;
   line-height: 1;
@@ -1333,8 +1331,7 @@ button.slot:active {
 }
 
 .slot .q {
-  font-family: var(--serif);
-  font-weight: 700;
+  font-weight: 650;
   font-size: 1.5rem;
   color: var(--blue-ink);
 }
@@ -1427,8 +1424,9 @@ button.slot:active {
 }
 
 .end-title {
-  font-family: var(--serif);
-  font-size: 3rem;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  font-size: 2.8rem;
   margin: 0;
 }
 
@@ -1468,9 +1466,10 @@ button.slot:active {
 }
 
 .tally-cell .n {
-  font-family: var(--serif);
   font-size: 1.8rem;
-  font-weight: 700;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 .tally-cell .l {
@@ -1967,9 +1966,9 @@ body.dragging .grip {
 }
 
 .auth-card h1 {
-  font-family: var(--serif);
-  font-weight: 700;
-  font-size: 1.45rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-size: 1.35rem;
   margin: 0 0 18px;
 }
 
@@ -2106,8 +2105,9 @@ body.dragging .grip {
 }
 
 .acct-title {
-  font-family: var(--serif);
-  font-size: 2.2rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  font-size: 2.1rem;
   margin: 0 0 6px;
 }
 

@@ -9,13 +9,8 @@ import { useAccount } from "@/lib/account";
 import { useStore } from "@/lib/store";
 import { SYNC_TEXT } from "./AccountPage";
 
-export function Wordmark() {
-  return (
-    <span className="wordmark-text" aria-label="if3t">
-      if<span className="three">3</span>t
-    </span>
-  );
-}
+export { Wordmark } from "./Logo";
+import { Wordmark } from "./Logo";
 
 const icons = {
   new: <path d="M9 3.5v11M3.5 9h11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />,
