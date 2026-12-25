@@ -658,6 +658,19 @@ code {
 .block.line {
   padding: 4px 8px 4px calc(28px + var(--indent) * var(--step));
   line-height: 1.7;
+  /* The bullet sits on the first line's baseline, however tall that line's math is. */
+  display: grid;
+  grid-template-columns: 0 minmax(0, 1fr);
+  align-items: baseline;
+}
+
+/* in-flow content only: the grip and menu are absolutely positioned against the whole line */
+.block.line > :not(.bullet, .grip, .popover) {
+  grid-column: 2;
+}
+
+.block.line > .hint {
+  justify-self: start;
 }
 
 .block.active {
@@ -669,11 +682,15 @@ code {
 }
 
 .bullet {
-  position: absolute;
-  left: calc(11px + var(--indent) * var(--step));
-  top: calc(4px + 0.85em - 2.5px);
+  grid-column: 1;
+  grid-row: 1;
+  /* a box with no text aligns its bottom edge to the baseline; lift it to the middle of a lowercase letter */
+  --lift: translateY(-0.3em);
+  transform: var(--lift);
+  margin-left: -17px;
   width: 5px;
   height: 5px;
+  pointer-events: none;
   border-radius: 1px;
   background: var(--ink-2);
   transition:
@@ -688,7 +705,7 @@ code {
 
 .block.active .bullet {
   background: var(--yellow);
-  transform: scale(1.4);
+  transform: var(--lift) scale(1.4);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
 }
 
@@ -1559,7 +1576,7 @@ button.slot:active {
   }
 
   .bullet {
-    left: calc(9px + var(--indent) * var(--step));
+    margin-left: -15px;
   }
 
   .overlay {
